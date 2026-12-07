@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d100e">
+<title>Say It Again — shadow a line until it sounds like yours</title>
+<style>
+  :root {
+    --bg: #0d100e;
+    --panel: #141814;
+    --panel-2: #182018;
+    --ink: #eef3ec;
+    --muted: #94a194;
+    --line: #262d27;
+    --accent: #c8f751;
+    --accent-ink: #16210b;
+    --ok: #9ff0b0;
+    --warn: #ffd27a;
+    --bad: #ff9d90;
+    --hot: #ff5d4a;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: env(safe-area-inset-bottom);
+    background-image:
+      radial-gradient(900px 400px at 80% -10%, #1b2a14 0%, transparent 60%),
+      radial-gradient(700px 500px at 0% 110%, #122018 0%, transparent 55%);
+  }
+  .wrap { width: min(560px, 100%); margin: 0 auto; padding: 18px 16px 44px; }
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+  .brand { font-size: 24px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; }
+  .brand em { font-style: normal; color: var(--accent); }
+  .tagline { color: var(--muted); font-size: 12px; margin-top: 4px; max-width: 240px; }
+  polli-connect { flex: none; }
+
+  .levels { display: flex; gap: 7px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; }
+  .levels::-webkit-scrollbar { display: none; }
+  .level {
+    flex: none; border: 1px solid var(--line); background: transparent; color: var(--muted);
+    font: inherit; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 999px;
+    cursor: pointer; min-height: 36px;
+  }
+  .level[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+  .line-card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 24px;
+    padding: 18px 18px 16px; box-shadow: 0 20px 60px #0006;
+  }
+  .meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .kicker { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+  .best { font-size: 11px; color: var(--accent); border: 1px solid #33421f; background: #1a2112; padding: 2px 8px; border-radius: 999px; }
+  .target { margin: 0; font-size: clamp(25px, 6.4vw, 33px); line-height: 1.22; font-weight: 650; letter-spacing: -0.022em; }
+  .line-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+  .listen {
+    display: inline-flex; align-items: center; gap: 8px; border: 1px solid #3a4730; background: #1d2617;
+    color: var(--accent); font: inherit; font-size: 13px; font-weight: 650; padding: 9px 14px;
+    border-radius: 999px; cursor: pointer; min-height: 40px;
+  }
+  .listen:hover { background: #232e1a; }
+  .listen:disabled { opacity: .55; cursor: progress; }
+  .counter { margin-left: auto; color: var(--muted); font-size: 12px; }
+
+  .recorder { display: grid; place-items: center; padding: 22px 0 6px; }
+  .record {
+    position: relative; width: 100px; height: 100px; border-radius: 50%; border: none;
+    background: var(--accent); color: var(--accent-ink); cursor: pointer;
+    display: grid; place-items: center; box-shadow: 0 0 0 8px #c8f7510d, 0 16px 50px #c8f75126;
+    transition: transform .12s ease, background .15s ease, box-shadow .2s ease;
+  }
+  .record:active { transform: scale(.96); }
+  .record.recording {
+    background: var(--hot); color: #fff; box-shadow: 0 0 0 10px #ff5d4a12, 0 16px 50px #ff5d4a3d;
+    animation: breathe 1.6s ease-in-out infinite;
+  }
+  @keyframes breathe { 50% { box-shadow: 0 0 0 22px #ff5d4a08, 0 16px 50px #ff5d4a2e; } }
+  .record:disabled { opacity: .5; cursor: progress; }
+  .record svg { width: 34px; height: 34px; }
+  .timer { margin-top: 10px; font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); letter-spacing: .08em; }
+  .levels-bars { display: flex; align-items: flex-end; gap: 3px; height: 30px; margin-top: 4px; }
+  .levels-bars span { width: 4px; height: 4px; border-radius: 2px; background: var(--accent); opacity: .75; transition: height .07s linear; }
+  .levels-bars.recording span { background: var(--hot); }
+
+  .hint { text-align: center; color: var(--muted); font-size: 12px; margin: 8px 2px 0; }
+  .link-btn {
+    appearance: none; border: none; background: none; color: var(--muted); font: inherit; font-size: 12px;
+    text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 6px;
+  }
+  .link-btn:hover { color: var(--ink); }
+
+  .status { min-height: 22px; text-align: center; color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .status.error { color: var(--bad); }
+
+  .result { margin-top: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 18px; }
+  .score-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+  .score { font-size: 42px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .score small { font-size: 18px; font-weight: 600; color: var(--muted); }
+  .verdict { font-size: 13px; color: var(--muted); margin-left: auto; }
+  .bar { height: 6px; border-radius: 999px; background: #222a22; overflow: hidden; margin: 10px 0 16px; }
+  .bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .6s cubic-bezier(.2,.7,.2,1); }
+  .words { margin: 0 0 12px; }
+  .word { display: inline-block; padding: 2px 6px; margin: 0 3px 6px 0; border-radius: 7px; background: #1b221b; font-size: 15px; }
+  .word.match { color: var(--ok); }
+  .word.sub { color: var(--warn); border-bottom: 1px dashed #a37d33; }
+  .word.missing { color: var(--bad); text-decoration: line-through; text-decoration-color: #ff5d4a; }
+  .heard { color: var(--muted); font-size: 12px; margin: 0 0 14px; }
+  .heard b { color: #c4cec2; font-weight: 600; }
+  .coach { background: var(--panel-2); border-left: 2px solid var(--accent); border-radius: 12px; padding: 11px 14px; font-size: 14px; color: #d8e2d4; }
+  .coach .k { display: block; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+  .result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .btn {
+    font: inherit; font-size: 13px; font-weight: 650; padding: 10px 15px; border-radius: 12px;
+    border: 1px solid var(--line); background: #1a201a; color: var(--ink); cursor: pointer; min-height: 42px;
+  }
+  .btn:hover { border-color: #3a4730; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn:disabled { opacity: .55; cursor: progress; }
+
+  .history { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .history .k { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+  .attempt { font-size: 11px; color: var(--muted); border: 1px solid var(--line); padding: 2px 8px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+  .attempt.best { color: var(--accent); border-color: #33421f; }
+
+  footer { margin-top: 28px; color: #6f7d70; font-size: 11px; line-height: 1.7; text-align: center; }
+  footer a { color: var(--accent); text-decoration: none; }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 12px);
+    background: #eef3ec; color: #131713; padding: 11px 16px; border-radius: 12px; font-size: 13px;
+    max-width: min(460px, 92vw); text-align: center; opacity: 0; pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease; z-index: 30; box-shadow: 0 18px 50px #0008;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand">Say it <em>again.</em></div>
+      <div class="tagline">Shadow a line out loud. See which words landed, and which ones need another go.</div>
+    </div>
+    <polli-connect
+      budget="1"
+      expiry="1"
+      models="openai/tts-1,microsoft/mai-transcribe-2,openai/gpt-transcribe,openai/gpt-5.4-nano"
+    ></polli-connect>
+  </header>
+
+  <nav class="levels" id="levels" aria-label="Practice level"></nav>
+
+  <section class="line-card" aria-labelledby="lineLabel">
+    <div class="meta">
+      <span class="kicker" id="lineLabel">The line</span>
+      <span class="best" id="best" hidden></span>
+    </div>
+    <p class="target" id="target">…</p>
+    <div class="line-actions">
+      <button class="listen" id="listen" type="button">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+        <span id="listenText">Listen</span>
+      </button>
+      <span class="counter" id="counter"></span>
+    </div>
+  </section>
+
+  <div class="recorder">
+    <button class="record" id="record" type="button" aria-label="Start recording">
+      <svg id="recordIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+    </button>
+    <div class="timer" id="timer">tap to speak</div>
+    <div class="levels-bars" id="bars" aria-hidden="true"></div>
+  </div>
+  <div class="hint">
+    <button class="link-btn" id="uploadBtn" type="button">No microphone? Upload a clip</button>
+    <span aria-hidden="true">·</span>
+    <button class="link-btn" id="sampleBtn" type="button">Try a sample attempt</button>
+    <input id="file" class="sr" type="file" accept="audio/*">
+  </div>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+
+  <section class="result" id="result" hidden aria-live="polite">
+    <div class="score-row">
+      <div class="score" id="score">0<small>%</small></div>
+      <div class="verdict" id="verdict"></div>
+    </div>
+    <div class="bar"><i id="scoreBar"></i></div>
+    <div class="words" id="words"></div>
+    <p class="heard" id="heard"></p>
+    <div class="coach" id="coach"><span class="k">Coach</span><span id="coachText">Listening…</span></div>
+    <div class="result-actions">
+      <button class="btn primary" id="again" type="button">Try again</button>
+      <button class="btn" id="playMine" type="button">Hear yourself</button>
+      <button class="btn" id="next" type="button">Next line</button>
+    </div>
+    <div class="history" id="history" hidden><span class="k">Attempts</span></div>
+  </section>
+
+  <footer>
+    Each listen and check spends a little of your own Pollinations balance.<br>
+    Audio is sent to Pollinations for transcription and is not stored by this page.<br>
+    <a href="https://pollinations.ai" target="_blank" rel="noopener">Made with Pollinations</a>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script defer src="https://cdn.jsdelivr.net/npm/@pollinations/ui@0.1.0-alpha.20/dist/connect.js"></script>
+<script>
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+
+  const TTS_MODEL = "openai/tts-1";
+  const TTS_VOICE = "nova";
+  const TRANSCRIBE_MODELS = ["microsoft/mai-transcribe-2", "openai/gpt-transcribe"];
+  const COACH_MODEL = "openai/gpt-5.4-nano";
+  const MAX_SECONDS = 14;
+  const STORE_KEY = "say-it-again-best-v1";
+
+  const LEVELS = {
+    warmup: {
+      label: "Warm-up",
+      lines: [
+        "The quick brown fox jumps over the lazy dog.",
+        "A small red boat drifts past the pier.",
+        "Please pass the salt and pepper.",
+        "The early bird catches the worm."
+      ]
+    },
+    everyday: {
+      label: "Everyday",
+      lines: [
+        "I'd like a coffee with oat milk, please.",
+        "Could you tell me where the station is?",
+        "I'll be there in about ten minutes.",
+        "We should leave before the traffic gets bad."
+      ]
+    },
+    travel: {
+      label: "Travel",
+      lines: [
+        "How much does a ticket to the city center cost?",
+        "Is there a pharmacy open near the hotel?",
+        "I have a reservation under the name of Morgan.",
+        "Could we have a table by the window?"
+      ]
+    },
+    work: {
+      label: "Work",
+      lines: [
+        "Let's review the plan before we share it with the team.",
+        "I'll send you the notes after the meeting.",
+        "The deadline moved to Thursday afternoon.",
+        "Can you walk me through the last part again?"
+      ]
+    },
+    tricky: {
+      label: "Tricky sounds",
+      lines: [
+        "She sells seashells by the seashore.",
+        "Red lorry, yellow lorry.",
+        "Fresh fried fish, fish fresh fried.",
+        "Three thin thieves thought a thousand thoughts."
+      ]
+    }
+  };
+
+  const levelKeys = Object.keys(LEVELS);
+  let level = "warmup";
+  let lineIndex = 0;
+  let busy = false;
+  let recorder = null;
+  let stream = null;
+  let chunks = [];
+  let startedAt = 0;
+  let timerId = null;
+  let meterId = null;
+  let audioCtx = null;
+  let analyser = null;
+  let meterData = null;
+  let mineUrl = null;
+  let lastBlob = null;
+  let toastTimer = null;
+
+  const connect = document.querySelector("polli-connect");
+
+  function key() {
+    return connect && connect.apiKey ? connect.apiKey : null;
+  }
+
+  function toast(text) {
+    const el = $("toast");
+    el.textContent = text;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 3800);
+  }
+
+  function setStatus(text, isError) {
+    const el = $("status");
+    el.textContent = text || "";
+    el.classList.toggle("error", !!isError);
+  }
+
+  function requireKey() {
+    if (key()) return true;
+    toast("Connect your Pollinations account first.");
+    return false;
+  }
+
+  function currentLine() {
+    return LEVELS[level].lines[lineIndex];
+  }
+
+  function bestScores() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch { return {}; }
+  }
+
+  function saveBest(line, score) {
+    const all = bestScores();
+    if (!all[line] || score > all[line].best) {
+      all[line] = { best: score, at: Date.now() };
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(all)); } catch {}
+    }
+    return all[line];
+  }
+
+  function renderLevels() {
+    const nav = $("levels");
+    nav.innerHTML = "";
+    levelKeys.forEach((k) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "level";
+      b.textContent = LEVELS[k].label;
+      b.setAttribute("aria-pressed", String(k === level));
+      b.addEventListener("click", () => {
+        if (busy) return;
+        level = k;
+        lineIndex = 0;
+        resetForLine();
+        renderLevels();
+      });
+      nav.append(b);
+    });
+  }
+
+  function renderLine() {
+    const line = currentLine();
+    $("target").textContent = line;
+    $("counter").textContent = `Line ${lineIndex + 1} of ${LEVELS[level].lines.length}`;
+    const best = bestScores()[line];
+    const badge = $("best");
+    if (best) {
+      badge.hidden = false;
+      badge.textContent = `Best ${best.best}%`;
+    } else {
+      badge.hidden = true;
+    }
+  }
+
+  function resetForLine() {
+    stopStream();
+    $("result").hidden = true;
+    $("timer").textContent = "tap to speak";
+    $("listenText").textContent = "Listen";
+    setStatus("");
+    renderLine();
+    if (mineUrl) { URL.revokeObjectURL(mineUrl); mineUrl = null; }
+    lastBlob = null;
+  }
+
+  function nextLine() {
+    if (busy) return;
+    lineIndex = (lineIndex + 1) % LEVELS[level].lines.length;
+    resetForLine();
+  }
+
+  async function speakLine() {
+    if (!requireKey()) return;
+    const button = $("listen");
+    if (button.disabled) return;
+    button.disabled = true;
+    $("listenText").textContent = "Loading…";
+    try {
+      const text = currentLine();
+      const url = "https://gen.pollinations.ai/audio/" + encodeURIComponent(text) +
+        "?model=" + encodeURIComponent(TTS_MODEL) + "&voice=" + encodeURIComponent(TTS_VOICE);
+      const res = await fetch(url, { headers: { Authorization: "Bearer " + key() } });
+      if (!res.ok) throw new Error(await friendly(res));
+      const blob = await res.blob();
+      const audio = new Audio(URL.createObjectURL(blob));
+      audio.onended = () => URL.revokeObjectURL(audio.src);
+      await audio.play();
+      $("listenText").textContent = "Listen again";
+    } catch (err) {
+      toast(err.message || "Could not play the line.");
+      $("listenText").textContent = "Listen";
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function friendly(res) {
+    return (async () => {
+      if (res.status === 401) return "Connect your Pollinations account first.";
+      if (res.status === 402) return "Not enough balance. Top up at enter.pollinations.ai/pollen.";
+      let detail = "";
+      try {
+        const body = await res.json();
+        detail = body?.error?.message || "";
+      } catch {}
+      return detail || "The request failed (" + res.status + ").";
+    })();
+  }
+
+  function pickMime() {
+    const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+    for (const t of types) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) return t;
+    }
+    return "";
+  }
+
+  async function startRecording() {
+    if (!requireKey()) return;
+    if (busy) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      toast("This browser cannot record. Upload a clip instead.");
+      return;
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+    } catch {
+      toast("Microphone access was blocked. Upload a clip instead.");
+      return;
+    }
+    const mime = pickMime();
+    recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    chunks = [];
+    recorder.addEventListener("dataavailable", (e) => { if (e.data.size) chunks.push(e.data); });
+    recorder.addEventListener("stop", onRecordingStop);
+    recorder.start();
+
+    setStatus("");
+    $("result").hidden = true;
+    $("record").classList.add("recording");
+    $("record").setAttribute("aria-label", "Stop recording");
+    $("recordIcon").innerHTML = '<rect x="7" y="7" width="10" height="10" rx="2"/>';
+    $("bars").classList.add("recording");
+    $("timer").textContent = "0:00";
+
+    startedAt = Date.now();
+    timerId = setInterval(() => {
+      const s = Math.floor((Date.now() - startedAt) / 1000);
+      $("timer").textContent = `0:${String(s).padStart(2, "0")}`;
+      if (s >= MAX_SECONDS) stopRecording();
+    }, 200);
+
+    try {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      src.connect(analyser);
+      meterData = new Uint8Array(analyser.frequencyBinCount);
+      meter();
+    } catch {}
+  }
+
+  function meter() {
+    const bars = [...$("bars").children];
+    if (!analyser) return;
+    analyser.getByteFrequencyData(meterData);
+    const step = Math.floor(meterData.length / bars.length);
+    bars.forEach((bar, i) => {
+      let sum = 0;
+      for (let j = 0; j < step; j++) sum += meterData[i * step + j] || 0;
+      const level = Math.min(1, (sum / step) / 140);
+      bar.style.height = Math.max(4, Math.round(level * 30)) + "px";
+    });
+    meterId = requestAnimationFrame(meter);
+  }
+
+  function stopRecording() {
+    if (!recorder || recorder.state === "inactive") return;
+    recorder.stop();
+  }
+
+  function stopStream() {
+    clearInterval(timerId);
+    timerId = null;
+    cancelAnimationFrame(meterId);
+    meterId = null;
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    stream = null;
+    if (audioCtx && audioCtx.state !== "closed") audioCtx.close().catch(() => {});
+    audioCtx = null;
+    analyser = null;
+    $("record").classList.remove("recording");
+    $("record").setAttribute("aria-label", "Start recording");
+    $("recordIcon").innerHTML = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>';
+    $("bars").classList.remove("recording");
+    [...$("bars").children].forEach((b) => { b.style.height = "4px"; });
+  }
+
+  function onRecordingStop() {
+    stopStream();
+    const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+    recorder = null;
+    chunks = [];
+    if (blob.size < 1200) {
+      setStatus("That was too short. Hold the button a little longer.", true);
+      $("timer").textContent = "tap to speak";
+      return;
+    }
+    processAudio(blob, "speech" + (blob.type.includes("mp4") ? ".m4a" : ".webm"));
+  }
+
+  async function processAudio(blob, filename) {
+    if (busy) return;
+    busy = true;
+    lastBlob = blob;
+    $("record").disabled = true;
+    $("timer").textContent = "checking…";
+    $("result").hidden = true;
+    setStatus("Listening to your take…");
+
+    try {
+      const wav = await toWav(blob).catch(() => null);
+      const file = wav
+        ? new File([wav], "speech.wav", { type: "audio/wav" })
+        : new File([blob], filename, { type: blob.type || "audio/webm" });
+      const heard = await transcribe(file);
+      const target = currentLine();
+      const result = scoreLine(target, heard);
+      renderResult(result, heard);
+      setStatus("");
+      $("timer").textContent = "tap to speak";
+      coach(target, heard, result).then((tip) => {
+        if (tip) $("coachText").textContent = tip;
+      }).catch(() => {
+        $("coachText").textContent = "No coach note this time. Read the highlighted words and try once more.";
+      });
+    } catch (err) {
+      setStatus(err.message || "Something went wrong. Try again.", true);
+      $("timer").textContent = "tap to speak";
+    } finally {
+      busy = false;
+      $("record").disabled = false;
+    }
+  }
+
+  async function transcribe(file) {
+    let lastError = null;
+    for (const model of TRANSCRIBE_MODELS) {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("model", model);
+      fd.append("response_format", "json");
+      const res = await fetch("https://gen.pollinations.ai/v1/audio/transcriptions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + key() },
+        body: fd
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => null);
+        const text = data && typeof data.text === "string" ? data.text.trim() : "";
+        if (text) return text;
+        lastError = new Error("The speech model returned no words.");
+        continue;
+      }
+      if ([401, 402, 429].includes(res.status)) throw new Error(await friendly(res));
+      lastError = new Error(await friendly(res));
+    }
+    throw lastError || new Error("The speech model did not answer.");
+  }
+
+  async function toWav(blob) {
+    const data = await blob.arrayBuffer();
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    const ctx = new Ctx();
+    let decoded;
+    try {
+      decoded = await ctx.decodeAudioData(data.slice(0));
+    } finally {
+      ctx.close().catch(() => {});
+    }
+    if (!decoded || !decoded.duration) return null;
+    const rate = 16000;
+    const frames = Math.max(1, Math.ceil(decoded.duration * rate));
+    const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!Offline) return null;
+    const off = new Offline(1, frames, rate);
+    const src = off.createBufferSource();
+    src.buffer = decoded;
+    src.connect(off.destination);
+    src.start();
+    const rendered = await off.startRendering();
+    return encodeWav(rendered.getChannelData(0), rate);
+  }
+
+  function encodeWav(samples, rate) {
+    const buffer = new ArrayBuffer(44 + samples.length * 2);
+    const view = new DataView(buffer);
+    const writeString = (offset, text) => {
+      for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+    };
+    writeString(0, "RIFF");
+    view.setUint32(4, 36 + samples.length * 2, true);
+    writeString(8, "WAVE");
+    writeString(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true);
+    view.setUint32(28, rate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeString(36, "data");
+    view.setUint32(40, samples.length * 2, true);
+    let offset = 44;
+    for (let i = 0; i < samples.length; i++) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      offset += 2;
+    }
+    return new Blob([view], { type: "audio/wav" });
+  }
+
+  function norm(word) {
+    return word.toLowerCase()
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[^a-z0-9']/g, "")
+      .replace(/^'+|'+$/g, "");
+  }
+
+  function alignWords(targetWords, heardWords) {
+    const n = targetWords.length;
+    const m = heardWords.length;
+    const d = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = 0; i <= n; i++) d[i][0] = i;
+    for (let j = 0; j <= m; j++) d[0][j] = j;
+    for (let i = 1; i <= n; i++) {
+      for (let j = 1; j <= m; j++) {
+        const same = norm(targetWords[i - 1]) === norm(heardWords[j - 1]);
+        d[i][j] = Math.min(
+          d[i - 1][j - 1] + (same ? 0 : 1),
+          d[i - 1][j] + 1,
+          d[i][j - 1] + 1
+        );
+      }
+    }
+    const ops = [];
+    let i = n;
+    let j = m;
+    while (i > 0 || j > 0) {
+      if (i > 0 && j > 0 && norm(targetWords[i - 1]) === norm(heardWords[j - 1]) && d[i][j] === d[i - 1][j - 1]) {
+        ops.push({ type: "match", a: targetWords[i - 1], b: heardWords[j - 1] });
+        i--; j--;
+      } else if (i > 0 && j > 0 && d[i][j] === d[i - 1][j - 1] + 1) {
+        ops.push({ type: "sub", a: targetWords[i - 1], b: heardWords[j - 1] });
+        i--; j--;
+      } else if (i > 0 && d[i][j] === d[i - 1][j] + 1) {
+        ops.push({ type: "missing", a: targetWords[i - 1] });
+        i--;
+      } else {
+        ops.push({ type: "extra", b: heardWords[j - 1] });
+        j--;
+      }
+    }
+    return ops.reverse();
+  }
+
+  function scoreLine(target, heard) {
+    const a = target.split(/\s+/).filter((w) => norm(w));
+    const b = heard.split(/\s+/).filter((w) => norm(w));
+    const ops = alignWords(a, b);
+    const matches = ops.filter((o) => o.type === "match").length;
+    const subs = ops.filter((o) => o.type === "sub").length;
+    const missing = ops.filter((o) => o.type === "missing").length;
+    const extras = ops.filter((o) => o.type === "extra").length;
+    const pct = a.length ? Math.round((matches / a.length) * 100) : 0;
+    return { ops, matches, subs, missing, extras, score: Math.max(0, Math.min(100, pct)), total: a.length, heard };
+  }
+
+  function verdictFor(score) {
+    if (score === 100) return "Crystal clear";
+    if (score >= 90) return "Nearly there";
+    if (score >= 75) return "Good bones";
+    if (score >= 50) return "Keep going";
+    return "Slow it down";
+  }
+
+  function renderResult(result, heard) {
+    const panel = $("result");
+    panel.hidden = false;
+    $("score").innerHTML = `${result.score}<small>%</small>`;
+    $("verdict").textContent = verdictFor(result.score);
+    requestAnimationFrame(() => { $("scoreBar").style.width = result.score + "%"; });
+
+    const words = $("words");
+    words.innerHTML = "";
+    result.ops.forEach((op) => {
+      const el = document.createElement("span");
+      el.className = "word " + (op.type === "extra" ? "extra" : op.type);
+      if (op.type === "sub") {
+        el.textContent = op.a;
+        el.title = `Heard “${op.b}”`;
+      } else if (op.type === "extra") {
+        el.textContent = "+" + op.b;
+        el.title = "Added words the line does not have";
+      } else {
+        el.textContent = op.a;
+      }
+      words.append(el);
+    });
+
+    $("heard").innerHTML = "";
+    const b = document.createElement("b");
+    b.textContent = "Heard: ";
+    $("heard").append(b, document.createTextNode("“" + heard + "”"));
+
+    $("coachText").textContent = "Listening…";
+    $("result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+    const best = saveBest(currentLine(), result.score);
+    const badge = $("best");
+    badge.hidden = false;
+    badge.textContent = `Best ${best.best}%`;
+
+    const hist = $("history");
+    hist.hidden = false;
+    const pct = document.createElement("span");
+    pct.className = "attempt" + (result.score >= best.best ? " best" : "");
+    pct.textContent = result.score + "%";
+    hist.append(pct);
+  }
+
+  async function coach(target, heard, result) {
+    if (!key()) return "";
+    const prompt = `The learner tried to say this line out loud:
+"${target}"
+
+A speech model heard:
+"${heard}"
+
+Word accuracy: ${result.score}% (${result.matches} of ${result.total} words landed, ${result.missing} dropped, ${result.subs} changed, ${result.extras} extra).
+
+Write one or two short sentences of specific, kind coaching in English. Name at most two words that were dropped or changed and how to fix them. If the attempt was clean, name one thing to keep. No lists, no markdown, no emoji, no surrounding quotes.`;
+    const res = await fetch("https://gen.pollinations.ai/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + key() },
+      body: JSON.stringify({
+        model: COACH_MODEL,
+        messages: [
+          { role: "system", content: "You are a concise pronunciation coach. Answer in plain prose." },
+          { role: "user", content: prompt }
+        ],
+        temperature: 0.5,
+        max_tokens: 160
+      })
+    });
+    if (!res.ok) throw new Error(await friendly(res));
+    const data = await res.json();
+    return (data?.choices?.[0]?.message?.content || "").trim();
+  }
+
+  function playMine() {
+    if (!lastBlob) {
+      toast("Record or upload a clip first.");
+      return;
+    }
+    if (mineUrl) URL.revokeObjectURL(mineUrl);
+    mineUrl = URL.createObjectURL(lastBlob);
+    const audio = new Audio(mineUrl);
+    audio.play().catch(() => toast("Could not play the recording."));
+  }
+
+  async function onUpload(event) {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!requireKey()) return;
+    if (!file.type.startsWith("audio/")) {
+      toast("Choose an audio file.");
+      return;
+    }
+    await processAudio(file, "speech" + (file.name.match(/\.[a-z0-9]+$/i)?.[0] || ".mp3"));
+  }
+
+  async function useSample() {
+    if (!requireKey()) return;
+    setStatus("Loading the sample attempt…");
+    try {
+      const res = await fetch("demo/sample.wav");
+      if (!res.ok) throw new Error("Sample clip is missing.");
+      const blob = await res.blob();
+      await processAudio(blob, "sample.wav");
+    } catch (err) {
+      setStatus(err.message || "Could not load the sample.", true);
+    }
+  }
+
+  // Wiring
+  renderLevels();
+  renderLine();
+  for (let i = 0; i < 14; i++) $("bars").append(document.createElement("span"));
+  $("listen").addEventListener("click", speakLine);
+  $("record").addEventListener("click", () => {
+    if (recorder && recorder.state === "recording") stopRecording();
+    else startRecording();
+  });
+  $("again").addEventListener("click", () => {
+    $("result").hidden = true;
+    setStatus("");
+    $("timer").textContent = "tap to speak";
+    $("record").focus({ preventScroll: true });
+    speakLine();
+  });
+  $("next").addEventListener("click", nextLine);
+  $("playMine").addEventListener("click", playMine);
+  $("uploadBtn").addEventListener("click", () => $("file").click());
+  $("sampleBtn").addEventListener("click", useSample);
+  $("file").addEventListener("change", onUpload);
+  connect.addEventListener("change", () => {
+    if (!key()) setStatus("");
+  });
+})();
+</script>
+</body>
+</html>
